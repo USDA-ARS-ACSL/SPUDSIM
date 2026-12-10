@@ -1,6 +1,6 @@
 # SPUDSIM
 
-A mechanistic model of potato growth, development, and yield
+A mechanistic model of potato growth, development, and yield.
 Developed by the USDA‑ARS Adaptive Cropping Systems Laboratory.
 
 ***
@@ -10,6 +10,7 @@ Developed by the USDA‑ARS Adaptive Cropping Systems Laboratory.
 SPUDSIM is a mechanistic model of potato growth, development, and yield.  
 The crop system is written in **C++**, and the soil system is written in **Fortran**.  
 The crop model is integrated with **2DSOIL**, a two‑dimensional simulator of soil water and heat movement and solute transport.  
+
 **2DSOIL is the main driver model**, calling the crop model as a subroutine.
 
 The repository includes two subprojects:
@@ -34,7 +35,7 @@ The repository includes two subprojects:
 * Annette Dathe — Cornell University *(diffusive root model)*
 * Jong‑Ahn Chun — APEC Climate Center, Korea *(CO₂ and water)*
 * Sahila Beegum — University of Nebraska *(gas transport & respiration)*
-* Wenguang Sun — Colorado State University *(gas transport & respiration)*rt & respiration)*
+* Wenguang Sun — Colorado State University *(gas transport & respiration)*
 
 The SPUDSIM community encourages **responsible disclosure of vulnerabilities** to improve security and reliability.
 
