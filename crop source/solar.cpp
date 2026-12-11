@@ -237,9 +237,12 @@ void CSolar::SetSolarNoon()
 		Sunset=SolarNoon + HalfDay;
 	*/
 
-	TimeZone = floor((Longitude + 7.5) / divisor);	//Z determine the time zone using floor function
-	LC = Longitude - TimeZone * divisor;			//Z residue longtitude within that time zone, positive (east, early) or negative (west, late)
-	LC = LC / divisor;								//Z residue longtitude -> time, "-" indicate earlier or later
+	//TimeZone = floor((Longitude + 7.5) / divisor);	//Z determine the time zone using floor function
+	//LC = Longitude - TimeZone * divisor;			//Z residue longtitude within that time zone, positive (east, early) or negative (west, late)
+	//LC = LC / divisor;								//Z residue longtitude -> time, "-" indicate earlier or later
+	LC = fmod(Longitude, 15);	//DHF modified to match GLYCIM and MAIZIM
+	LC = (LC * -1.0) * 1 / 15;	//DHF modified to match GLYCIM and MAIZSIM
+
 
 	// Calculating "Equation of Time" Eq 11.4 in Campbell and Norman (1998)
 	Epsil = DegToRad(279.575 + 0.9856 * JDay);

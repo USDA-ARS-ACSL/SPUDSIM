@@ -124,7 +124,9 @@ double CDevelopment::fdtt17(double dT, double tempm, double tempmx, double tempm
 			//C   THIS IS ON A 0. - 1.2 SCALE SO MULTIPLY BY 5/6 TO PUT ON 0-1 SCALE *
 			//C **********************************************************************
 			//C   DTT17 based on optimum temperature of tm3_17=17 C
-			if ((ttmp > TM1_17) && (ttmp < TM2_17))
+			if ((ttmp <= TM1_17) || (ttmp >= TM5_17))
+				topcnt = 0.0;
+			else if ((ttmp > TM1_17) && (ttmp < TM2_17))
 				topcnt = (ttmp - TM1_17) / (TM2_17 - TM1_17);
 			else if (ttmp < TM3_17) 
 				topcnt = 1. + (ttmp - TM2_17)*0.2/(TM3_17-TM2_17);
@@ -132,13 +134,13 @@ double CDevelopment::fdtt17(double dT, double tempm, double tempmx, double tempm
 				topcnt = 1.2 - (ttmp-TM3_17)*0.2/(TM4_17-TM3_17);
 			else if (ttmp < TM5_17)
 				topcnt = 1. / (TM5_17 - TM4_17) * (TM5_17 - ttmp);
-			else if ((ttmp <= TM1_17) || (ttmp >= TM5_17))
-				topcnt = 0.0;
+			//else if ((ttmp <= TM1_17) || (ttmp >= TM5_17))
+			//	topcnt = 0.0;
 			//	C   REDUCE TO A 0. -> 1. SCALE
             topcnt=topcnt*5./6.;
 			if (topcnt < 0.0)
                topcnt=0.0;
-			else if (topcnt < 1.0)
+			else if (topcnt > 1.0)  //changed from < to >, per Jisung, 2026, should be contrained between 0 and 1
                topcnt=1.0;
 
             dtt=dtt+topcnt/8.;
@@ -159,7 +161,7 @@ double CDevelopment::fdtt17(double dT, double tempm, double tempmx, double tempm
 		//C        "  25 C   " =1.5
         trf=1.;
         if ((tempmx-tempmn) > 25) trf=1.5;
-		if (((tempmx-tempmn) <= 25) & ((tempmx-tempmn) > 10.)) {
+		if (((tempmx-tempmn) <= 25) && ((tempmx-tempmn) > 10.)) {
 			trf=0.67 + 0.83*(tempmx-tempmn)/25.;
 		}
 		dtt = dtt*trf;
@@ -198,7 +200,9 @@ double CDevelopment::fdtt22(double dT, double tempm, double tempmx, double tempm
 			tmfac[i] = 0.931+0.114*i-0.0703*pow(x,2) + 0.0053*pow(x,3);
 			ttmp=tempmn+tmfac[i]*(tempmx-tempmn);
 			//C  dtt22 based on optimum temperature of TM3_22=22 C
-			if ((ttmp < TM1_22) && (ttmp < TM2_22)) 
+			if ((ttmp <= TM1_22) || (ttmp >= TM5_22))
+				TOP_22 = 0.0;
+			else if ((ttmp > TM1_22) && (ttmp < TM2_22)) 
                TOP_22=(ttmp-TM1_22)/(TM2_22-TM1_22);
 			else if (ttmp < TM3_22) 
                TOP_22=1.+(ttmp-TM2_22)*.2/(TM3_22-TM2_22);
@@ -206,8 +210,8 @@ double CDevelopment::fdtt22(double dT, double tempm, double tempmx, double tempm
                TOP_22=1.2-(ttmp-TM3_22)*.2/(TM4_22-TM3_22);
 			else if (ttmp < TM5_22)
                TOP_22=1./(TM5_22-TM4_22)*(TM5_22-ttmp);
-			else if ((ttmp <= TM1_22)||(ttmp >= TM5_22))
-               TOP_22=0.0;
+			//else if ((ttmp <= TM1_22)||(ttmp >= TM5_22))
+            //   TOP_22=0.0;
 			//	C   REDUCE TO A 0. -> 1. SCALE
             TOP_22=TOP_22*5./6.;
             if (TOP_22 < 0.0)
@@ -225,7 +229,7 @@ double CDevelopment::fdtt22(double dT, double tempm, double tempmx, double tempm
 		}
 		trf=1.;
 		if ((tempmx-tempmn) > 25) trf=1.5;
-		if (((tempmx-tempmn) <= 25) & ((tempmx-tempmn) > 10.)) {
+		if (((tempmx-tempmn) <= 25) && ((tempmx-tempmn) > 10.)) {
 			trf=0.67 + 0.83*(tempmx-tempmn)/25.;
 
 		}

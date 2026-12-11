@@ -4,7 +4,7 @@ c second new comment
       Include 'public.ins'
       Include 'nitvar.ins'
       Include 'pusurface.ins'
-      common /nitrog/ModNum, ThOld(NumNPD)
+      common /nitrog/ModNum, ThOld(NumNPD),NH4_init
       Real*4 BCh,BNh, BCl,BNl,BCm,BNm,BNH4,BNO3,BDENIT
       Real*4 BNO3_Added
       REAL*4 P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, 
@@ -17,8 +17,9 @@ c second new comment
       Real*8 wfPore,O2_mol  !water filled pore space, moles of O2
 
 	 
-      Logical enough
+      Logical enough, NH4_init
        t=time
+       
        If(lInput.eq.1) then
         im=400
         il=0
@@ -45,9 +46,10 @@ c second new comment
 
         Close(40)
         NumSol=1
+        NH4_init=.false.
         !Call SetAbio(ew,et,ed,0,0.,0.)
-          Call SetAbio_O2(ew,eO2,et,ed,0,0.,0.,0.D00,0.D00)     
-        dtmx(4)=1./24
+        Call SetAbio_O2(ew,eO2,et,ed,0,0.,0.,1.D0,0.D0)
+        
        Else  ! not the first time step
 C
 C               Soil water concentration is ug NO3 cm-3 of water  (multiply by water to get ug N per cm3 of soil) 
@@ -56,7 +58,13 @@ C               The two are equivalent (both numerator and denominator differ by
 C        
 C           Conc is input as ppm, then converted to ug/cm3 in solmov initialization
 
-
+        if (.not.NH4_init) then
+          NH4_init=.true.
+          do i=1, NumNP
+           m=MatNumN(i)
+           NH4(i)=NH4(i)*Blkdn(m)
+          enddo
+         endif
         Do i=1,NumNP
         cSink_OM(i,1)=0.0
         m=MatNumN(i)
@@ -90,6 +98,7 @@ CEH  Rate constants: Note 1)ew and eO2 are to account for dry and wet soil water
           ! 3)Use SOMMassRatio(i) to get O2 available for OM decomposition
           !   => g(n,2)*SOMMassRatio(i)*ugGasCm3air_to_ppm(2)/10000.  !10000 to convert ppm to percent
           O2_mol = g(i,2)/32.0*soilair(i)*SOMMassRatio(i)
+          
           Call SetAbio_O2(ew,eO2,et,ed,    
      &       m,(ThNew(i)+ThOld(i))/2.,(Tmpr(i)+TmprOld(i))/2.
      &       ,O2_mol, wfPore*100) !*100 to convert to percent
@@ -148,8 +157,8 @@ C Q1415 is immobilization vie the organic fertilizer pool
             Q45act  = Q45pot
             Q1415act= Q1415pot
           else
-            Q45act  =fa(m)*Present*Q45pot  /(Q45pot+Q1415pot)
-            Q1415act=fa(m)*Present*Q1415pot/(Q45pot+Q1415pot)
+            Q45act  =fa(m)*Present*Q45pot  /(Q45pot+Q1415pot+.00001)
+            Q1415act=fa(m)*Present*Q1415pot/(Q45pot+Q1415pot+.00001)
           endif
 
 C
@@ -243,7 +252,7 @@ cDT removed BlkDn, it is not needed.
 Csb: Sink for N2O      
 Csb: 1ugN=44/14 ug N2O	
 Csb: unit of Q7 [ug N g soil day-1]  
-Csb: unit of gsink_N2O [ug N2O cm=3 air]         
+Csb: unit of gsink_N2O [ug N2O cm3]         
          
          gsink_N2O(i,1)=Q7*(44.0/14.0)*amax1(1.0/soilair(i),0.0)!ug N to ug N2O +convert to ug N2O cm-3 air	
 
@@ -304,12 +313,13 @@ CEH: Rate correction factors for tempeature and soil water content AND O2 availa
       Subroutine SetAbio_O2(ew,eO2,et,ed,m,theta,T,O2_mol,wfPore)
       Include 'public.ins'
       Common /Abio/ dThH,dThL,es,Th_m,tb,QT,dThD,Th_D
-      Real*8 kMO2, kMW,O2_mol, wfPore
+      Real*8 kMO2, kMW,O2_mol, wfPore, xWF, Kew, ew_n
 
       !kMO2 = 33.157 ! Michaelis constant for oxygen  [%] from Sierra (2017) Biogeosciences 14.3 (2017): 703-710.
-      kMO2 = 2.0   ! Michaelis constant for O2 concentration [O2 moles in soil pores]
+      kMO2 = 3.0   ! Michaelis constant for O2 concentration [O2 moles in soil pores]
       kMW = 76.026 ! Michaelis constant for water filled pore space  [%], theta/Th_sat*100 => mean values in Table 1
-  
+      Kew= 30.0   !half saturation constant for ew, moisture dependent substrate availability  this value is equivalent to water filled porosity in percent, theta/Th_sat*100
+      ew_n= 4.0  
       If(lInput.eq.1) then
         im=420
         il=0
@@ -348,8 +358,9 @@ CEH: Rate correction factors for tempeature and soil water content AND O2 availa
         Return
       else
         eO2 = O2_mol/(kMO2 + O2_mol)    
-        ew = wfPore/(kMW + wfPore)         
-        eT=QT**((T-tb)/10.)               !eT and ed controls denitrification
+c        ew = wfPore/(kMW + wfPore)  
+        ew=wfPore**ew_n / (wfPore**ew_n + Kew**ew_n)
+        eT=QT**((T-tb)/10.)               !eT controls temperature and ed controls denitrification
         ThD=TUpperLimit(m)-dThD
         if(Theta.GT.ThD) then
           ed=((Theta-ThD)/(TUpperLimit(m)-ThD))**Th_d

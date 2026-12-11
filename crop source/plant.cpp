@@ -254,8 +254,10 @@ void CPlant::calcGasExchange(const TWeather & weather, const TInitInfo info)
 		//Pnet+=(photosynthesis_net/1.0e6*(60*initInfo.timeStep)); //cumulative mol CO2 m-2 ground time-1
 		//Pgross+=(photosynthesis_gross/1.0e6*(60*initInfo.timeStep)); //cumulative mol CO2 m-2 ground time-1
 		//ET+=(transpiration/1000*(60/initInfo.timeStep)); //cumulative mmol H2O m-2 ground time-1
-	Pnet+=(photosynthesis_net*30/1.0e6*(60.*initInfo.timeStep))/initInfo.plantDensity; //cumulative g CH2O plant-1 time-1
-	Pgross+=(photosynthesis_gross*30/1.0e6*(60.*initInfo.timeStep))/initInfo.plantDensity;// "
+	double pnetIncrement = (photosynthesis_net*30/1.0e6*(60.*initInfo.timeStep))/initInfo.plantDensity;
+	double pgrossIncrement = (photosynthesis_gross*30/1.0e6*(60.*initInfo.timeStep))/initInfo.plantDensity;
+	Pnet += pnetIncrement; //cumulative g CH2O plant-1 time-1
+	Pgross += pgrossIncrement;// "
 	cumulativeET+=(transpiration*18/1.0e3*(60.*initInfo.timeStep))/initInfo.plantDensity;//cumulative g h2o plant-1 inc-1
 //	set_absPAR(sunlit_PFD*.8+shaded_PFD*.8);
 	set_sunPFD(sunlit_PFD);
@@ -413,7 +415,7 @@ void CPlant::calcMaintRespiration(const TWeather & w, const TInitInfo info)
 			return;
 		}
 	}
-	maintRespiration = agefn*q10fn*(Rleaf+Rstem+Rroot+Rtuber+Rpool)*dt; //*gets subtracted from C fraction partitioned to each organ pool
+	maintRespiration = agefn*q10fn*(Rleaf+Rstem+Rroot+Rtuber+Rpool)*dt; //*gets subtracted from C fraction before partitioning to each organ pool
 	Rm += maintRespiration; //cumulative main respiration in g ch2o plant-1 dt-1
 	instantResp = maintRespiration / 30. * 1000000. * info.plantDensity / dt  / (24.*3600.); //instant resp'n rate, umol co2 m-2 ground s-1
 	maintRespleaf = agefn*q10fn*Rleaf*dt;
@@ -2779,7 +2781,8 @@ void CPlant::set_mass()
 	tuberMass = this->get_tubers()->get_drymass();
 	C_deadpool_season += C_deadpool;
 	//totalMass = stemMass + leafMass + deadMass + rootMass + tuberMass + C_reserve + C_pool + C_deadpool - C_seed;
-	totalMass = stemMass + leafMass + deadMass + rootMass + tuberMass + C_pool + C_deadpool + C_pool_root;
+	//totalMass = stemMass + leafMass + deadMass + rootMass + tuberMass + C_pool + C_deadpool + C_pool_root; //C_pool_root has already been allocated in crop.dll into root biomass at prior timestep, this pool is for 2DSOIL use
+	totalMass = stemMass + leafMass + deadMass + rootMass + tuberMass + C_pool + C_deadpool;
 	// N status
 	//NitrogenStatus.leafNitrogenAmount -= newleafNitrogen; //remove N cost of any new nodal units from appropriate N pool
 	//NitrogenStatus.stemNitrogenAmount -= newstemNitrogen;
@@ -2825,14 +2828,16 @@ void CPlant::update(int iCur, const TWeather & weather, double lwpd, const TInit
 	/**************************************/
 	reset(); //reset variables at start of each time step
 	/******************************************************/
-	/* FIX ROUTINES SO N N Tracking or Stress - for PAPER*/
 	/*  To be replaced with routine that will set all NitrogenStatus components to non-stressed level and keep them there*/
+	if (info.Nitrogen_stress_off == 1) //DHF - keep all N deficiency factors to 1 under non-limiting N (1 from initials file), 11-20-2026
+	{
+		NitrogenStatus.Nitrogendeficiencyone = 1.;
+		NitrogenStatus.Nitrogendeficiencytwo = 1.;
+		NitrogenStatus.Nitrogendeficiencythree = 1.;
+		NitrogenStatus.Nitrogenstressfactor = 1.;
+		this->NitrogenStressFactor = 1.;
+	}
 
-	NitrogenStatus.Nitrogendeficiencyone = 1.;
-	NitrogenStatus.Nitrogendeficiencytwo = 1.;
-	NitrogenStatus.Nitrogendeficiencythree = 1.;
-	NitrogenStatus.Nitrogenstressfactor = 1.;
-	this->NitrogenStressFactor = 1.;
 	/******************************************************/
 	dailyave(iCur, weather, info, dayinc); //track daily temperature values
 	calcLeafArea(info);
@@ -3051,13 +3056,15 @@ void CPlant::C_allocation1(int iCur, const TWeather & w, const TInitInfo info, d
 	//a) 10% of seed reserve is available for growth per 24 hour period
 	//b) 10% of C reserve is available for growth per 24 hour period
 	//c) C_pool is mobile CHO used for growth and maint, residing in haulm; however, only portion can be accessed each time-step due to translocation lags
-	//d) C_supply is actual fraction of C_pool available for growth and maint in curren time-step
+	//d) C_supply is actual fraction of C_pool available for growth and maintenance in current time-step
 	//e) C_supply_nostress is a virtual variable used to provide a minimum amount of CHO to root growth when leaf expansion ceases due to water-stress
 
 	C_pool += assimilate*CH2O_MW/CO2_MW + C_deadpool;
-	C_supply += __max(C_pool*tmprEffect*grofac,0.);
+	//C_supply += __max(C_pool*tmprEffect*grofac,0.); //DHF 11/30
+	C_supply = C_pool * tmprEffect * grofac; //DHF 11/30, allow C_supply to go negative if C_pool is negative
 	C_supply_nostress = C_supply;
-	C_pool -= __max(C_pool*tmprEffect*grofac,0.);
+	//C_pool -= __max(C_pool*tmprEffect*grofac,0.);
+	C_pool -= C_pool * tmprEffect * grofac; //DHF 11/30, C_pool reduced in proportion (+ or -) moved to C_supply ? verify
 	C_pool_nostress = C_pool;
 
 	//f) additional proportion of C_pool becomese available for below ground growth during water stress if CHO starts to build up in haulm
@@ -3118,7 +3125,8 @@ void CPlant::C_allocation1(int iCur, const TWeather & w, const TInitInfo info, d
 		else
 		{
 			C_supply += C_seed;
-			C_seed_used += maintRespiration;
+			//C_seed_used += maintRespiration; //DHF Nov 2026, if seed reserve is less than maintResp, only remaining C_seed can be used up!
+			C_seed_used = C_seed;
 			C_seed = 0;
 		}
 	}
@@ -3153,14 +3161,24 @@ void CPlant::C_allocation1(int iCur, const TWeather & w, const TInitInfo info, d
 	}
 	if (C_supply < maintRespiration)
 	{
-		//add additional reserve to satisfy Mresp?
+		//add additional reserve available to satisfy Mresp?
 		temp = maintRespiration-C_supply;
-		C_supply += temp;
-		C_pool -= __max(temp,0.);
-		if (C_pool < 0.) {
-			C_pool = 0.;
-			if (C_supply < 0) C_supply = 0.;
+		//DHF - below is incorrect legacy code, somehow I just assumed there was sufficient CHO in the pool to always meet respiration demand without checking ugh
+		//C_supply += temp;
+		//C_pool -= __max(temp,0.);
+		//if (C_pool < 0.) {
+		//	C_pool = 0.;
+		//	if (C_supply < 0) C_supply = 0.;
+		//}/
+		if (C_pool >= temp) {
+			C_supply += temp;
+			C_pool -= temp;
 		}
+		else if (C_pool > 0.) { //DHF allow for case when C_pool was negative, 11/30
+			C_supply += C_pool;
+			C_pool = 0.;
+		}
+
 	}
 	C_pool_used = C_supply;
 	C_supply -= maintRespiration;
@@ -3174,127 +3192,142 @@ void CPlant::C_allocation1(int iCur, const TWeather & w, const TInitInfo info, d
 	if (develop->get_istage()== 1){
         //* Does demand exceed or equal available assimilate
 		// case a: excess assimilate
-		if (C_demand <= C_supply) //supply meets demand
+		if (C_supply >= 0.) //11/30 DHF
 		{
-			dblStemgro = dblPstemgro;
-			dblRootgro = dblProotgro;
-			//dblMainleafgro = dblPmainleafgro;
-			//dblApicalleafgro = dblPapicalleafgro;
-			//dblBasalleafgro = dblPbasalleafgro;
-			//dblLeafgro = dblMainleafgro + dblApicalleafgro + dblBasalleafgro + maintRespleaf;
-			dblLeafgro = dblPleafgro;
-			//dblYoungleafgro = dblPyoungleafgro;
-			//dblOldleafgro = dblPoldleafgro;
+			if (C_demand <= C_supply) //supply meets demand
+			{
+				dblStemgro = dblPstemgro;
+				dblRootgro = dblProotgro;
+				//dblMainleafgro = dblPmainleafgro;
+				//dblApicalleafgro = dblPapicalleafgro;
+				//dblBasalleafgro = dblPbasalleafgro;
+				//dblLeafgro = dblMainleafgro + dblApicalleafgro + dblBasalleafgro + maintRespleaf;
+				dblLeafgro = dblPleafgro;
+				//dblYoungleafgro = dblPyoungleafgro;
+				//dblOldleafgro = dblPoldleafgro;
+			}
+			else
+			{
+				//* reduce demand equally for all organs ala SimPotato (or alter demand so that at least maintResp is satisifed)
+				dblLeafgro = dblPleafgro * C_supply / (dblPleafgro + dblPstemgro + dblProotgro);
+				dblStemgro = dblPstemgro * C_supply / (dblPleafgro + dblPstemgro + dblProotgro);
+				dblRootgro = dblProotgro * C_supply / (dblPleafgro + dblPstemgro + dblProotgro);
+			}
+			// case a: excess assimilate for theoretical nonwater stress calculation
+			if (C_demand_nostress <= C_supply_nostress)
+			{
+				dblnostressStemgro = dblnostressPstemgro;
+				dblnostressRootgro = dblnostressProotgro;
+				dblnostressLeafgro = dblnostressPleafgro;
+			}
+			else
+			{
+				//* reduce demand equally for all organs ala SimPotato (or alter demand so that at least maintResp is satisifed)
+				dblnostressLeafgro = dblnostressPleafgro * C_supply_nostress / (dblnostressPleafgro + dblnostressPstemgro + dblnostressProotgro);
+				dblnostressStemgro = dblnostressPstemgro * C_supply_nostress / (dblnostressPleafgro + dblnostressPstemgro + dblnostressProotgro);
+				dblnostressRootgro = dblnostressProotgro * C_supply_nostress / (dblnostressPleafgro + dblnostressPstemgro + dblnostressProotgro);
+
+			}
 		}
-		else
-		{
-			//* reduce demand equally for all organs ala SimPotato (or alter demand so that at least maintResp is satisifed)
-			dblLeafgro = dblPleafgro * C_supply / (dblPleafgro+dblPstemgro+dblProotgro);
-			dblStemgro = dblPstemgro * C_supply / (dblPleafgro+dblPstemgro+dblProotgro);
-			dblRootgro = dblProotgro * C_supply / (dblPleafgro+dblPstemgro+dblProotgro);
-		}
-		// case a: excess assimilate for theoretical nonwater stress calculation
-		if (C_demand_nostress <= C_supply_nostress)
-		{
-			dblnostressStemgro = dblnostressPstemgro;
-			dblnostressRootgro = dblnostressProotgro;
-			dblnostressLeafgro = dblnostressPleafgro;
-		}
-		else
-		{
-			//* reduce demand equally for all organs ala SimPotato (or alter demand so that at least maintResp is satisifed)
-			dblnostressLeafgro = dblnostressPleafgro * C_supply_nostress / (dblnostressPleafgro+dblnostressPstemgro+dblnostressProotgro);
-			dblnostressStemgro = dblnostressPstemgro * C_supply_nostress / (dblnostressPleafgro+dblnostressPstemgro+dblnostressProotgro);
-			dblnostressRootgro = dblnostressProotgro * C_supply_nostress / (dblnostressPleafgro+dblnostressPstemgro+dblnostressProotgro);
-	
+		else { //DHF C_supply <0 due to maintRespiration exceeding available CHO, no growth occurs
+			dblLeafgro = dblStemgro = dblRootgro = 0.;
+			dblnostressLeafgro = dblnostressStemgro = dblnostressRootgro = 0.;
 		}
 	}
 	//* Tuber growth
-	else if ((develop->get_istage() == 2) || (develop->get_istage() == 3)){
-		if (info.G1 == 0){ // for crops that are 100% indeterminant, readjust tuber demand so that tubers have last priority on whatever assimilate is available
-			if (dblProotgro+dblPleafgro+dblPstemgro <= C_supply)
-				dblPtubgro = C_supply - dblProotgro - dblPleafgro - dblPstemgro;
-			if (dblPtubgro > tubers->get_tubmax()) dblPtubgro = tubers->get_tubmax();
-		}
-		// Case a: excess assimilate
-		if (C_demand <= C_supply){
-			dblStemgro = dblPstemgro;
-			dblRootgro = dblProotgro;
-			dblLeafgro = dblPleafgro;
-			dblTubgro = dblPtubgro;
-		}
-		if (C_demand_nostress <= C_supply_nostress){
-			dblnostressStemgro = dblnostressPstemgro;
-			dblnostressRootgro = dblnostressProotgro;
-			dblnostressLeafgro = dblnostressPleafgro;
-			dblnostressTubgro = dblnostressPtubgro;
-		}
-		// Case b: insufficient assimilate supply
-		if (C_demand > C_supply){
-			excess = 1.;
-			if ((dblPtubgro >= C_supply)&&(dblPtubgro>0))
-			{
-				double diff = dblPtubgro - C_supply;
-				if (C_pool >= diff) {
-					C_supply += diff;
-					C_pool -= diff;
-				}
-				else {
-					C_supply += C_pool;
-					C_pool = 0.;
-				}
-				dblPtubgro = C_supply;
-				dblProotgro = dblPleafgro = dblPstemgro = 0.;
-				dblTubgro = dblPtubgro;
-				dblRootgro = dblProotgro;
+	else if ((develop->get_istage() == 2) || (develop->get_istage() == 3)) {
+		if (C_supply >= 0.) //11/30 DHF
+		{
+			if (info.G1 == 0) { // for crops that are 100% indeterminant, readjust tuber demand so that tubers have last priority on whatever assimilate is available
+				if (dblProotgro + dblPleafgro + dblPstemgro <= C_supply)
+					dblPtubgro = C_supply - dblProotgro - dblPleafgro - dblPstemgro;
+				if (dblPtubgro > tubers->get_tubmax()) dblPtubgro = tubers->get_tubmax();
+			}
+			// Case a: excess assimilate
+			if (C_demand <= C_supply) {
 				dblStemgro = dblPstemgro;
+				dblRootgro = dblProotgro;
 				dblLeafgro = dblPleafgro;
-			}
-			else 
-			{
-			//* reduce demand equally for all organs as in original SUBSTOR MODEL !!!! - coudln't get SIMGUI to work here
 				dblTubgro = dblPtubgro;
-				dblLeafgro = dblPleafgro * (C_supply-dblPtubgro) / (dblPleafgro+dblPstemgro+dblProotgro);
-				dblStemgro = dblPstemgro * (C_supply-dblPtubgro) / (dblPleafgro+dblPstemgro+dblProotgro);
-				dblRootgro = dblProotgro * (C_supply-dblPtubgro) / (dblPleafgro+dblPstemgro+dblProotgro);
-			}	
-		}
-		//Case b: insufficient assimilate supply - nonwater-stressed example
-		if (C_demand_nostress > C_supply_nostress){
-			excess = 1.;
-			if (dblnostressPtubgro >= C_supply_nostress)
-			{
-				double diff = dblnostressPtubgro - C_supply_nostress;
-				if (C_pool_nostress >= diff) {
-					C_supply_nostress += diff;
-					C_pool_nostress -= diff;
-				}
-				else {
-					C_supply_nostress += C_pool;
-					C_pool = 0.;
-				}
-				dblnostressPtubgro = C_supply_nostress;
-				dblnostressProotgro = dblnostressPleafgro = dblnostressPstemgro = 0.;
-				dblnostressRootgro = dblnostressProotgro;
-				dblnostressStemgro = dblnostressPstemgro;
-				dblnostressLeafgro = dblnostressPleafgro;
 			}
-			else 
-			{
-			//* reduce demand equally for all organs as in original SUBSTOR MODEL !!!! - coudln't get SIMGUI to work here
+			if (C_demand_nostress <= C_supply_nostress) {
+				dblnostressStemgro = dblnostressPstemgro;
+				dblnostressRootgro = dblnostressProotgro;
+				dblnostressLeafgro = dblnostressPleafgro;
 				dblnostressTubgro = dblnostressPtubgro;
-				dblnostressLeafgro = dblnostressPleafgro * (C_supply_nostress-dblnostressPtubgro) / (dblnostressPleafgro+dblnostressPstemgro+dblnostressProotgro);
-				dblnostressStemgro = dblnostressPstemgro * (C_supply_nostress-dblnostressPtubgro) / (dblnostressPleafgro+dblnostressPstemgro+dblnostressProotgro);
-				dblnostressRootgro = dblnostressProotgro * (C_supply_nostress-dblnostressPtubgro) / (dblnostressPleafgro+dblnostressPstemgro+dblnostressProotgro);
-			}	
+			}
+			// Case b: insufficient assimilate supply
+			if (C_demand > C_supply) {
+				excess = 1.;
+				if ((dblPtubgro >= C_supply) && (dblPtubgro > 0))
+				{
+					double diff = dblPtubgro - C_supply;
+					if (C_pool >= diff) {
+						C_supply += diff;
+						C_pool -= diff;
+					}
+					else {
+						C_supply += C_pool;
+						C_pool = 0.;
+					}
+					dblPtubgro = C_supply;
+					dblProotgro = dblPleafgro = dblPstemgro = 0.;
+					dblTubgro = dblPtubgro;
+					dblRootgro = dblProotgro;
+					dblStemgro = dblPstemgro;
+					dblLeafgro = dblPleafgro;
+				}
+				else
+				{
+					//* reduce demand equally for all organs as in original SUBSTOR MODEL !!!! - coudln't get SIMGUI to work here
+					dblTubgro = dblPtubgro;
+					dblLeafgro = dblPleafgro * (C_supply - dblPtubgro) / (dblPleafgro + dblPstemgro + dblProotgro);
+					dblStemgro = dblPstemgro * (C_supply - dblPtubgro) / (dblPleafgro + dblPstemgro + dblProotgro);
+					dblRootgro = dblProotgro * (C_supply - dblPtubgro) / (dblPleafgro + dblPstemgro + dblProotgro);
+				}
+			}
+
+			//Case b: insufficient assimilate supply - nonwater-stressed example
+			if (C_demand_nostress > C_supply_nostress) {
+				excess = 1.;
+				if (dblnostressPtubgro >= C_supply_nostress)
+				{
+					double diff = dblnostressPtubgro - C_supply_nostress;
+					if (C_pool_nostress >= diff) {
+						C_supply_nostress += diff;
+						C_pool_nostress -= diff;
+					}
+					else {
+						C_supply_nostress += C_pool;
+						C_pool = 0.;
+					}
+					dblnostressPtubgro = C_supply_nostress;
+					dblnostressProotgro = dblnostressPleafgro = dblnostressPstemgro = 0.;
+					dblnostressRootgro = dblnostressProotgro;
+					dblnostressStemgro = dblnostressPstemgro;
+					dblnostressLeafgro = dblnostressPleafgro;
+				}
+				else
+				{
+					//* reduce demand equally for all organs as in original SUBSTOR MODEL !!!! - coudln't get SIMGUI to work here
+					dblnostressTubgro = dblnostressPtubgro;
+					dblnostressLeafgro = dblnostressPleafgro * (C_supply_nostress - dblnostressPtubgro) / (dblnostressPleafgro + dblnostressPstemgro + dblnostressProotgro);
+					dblnostressStemgro = dblnostressPstemgro * (C_supply_nostress - dblnostressPtubgro) / (dblnostressPleafgro + dblnostressPstemgro + dblnostressProotgro);
+					dblnostressRootgro = dblnostressProotgro * (C_supply_nostress - dblnostressPtubgro) / (dblnostressPleafgro + dblnostressPstemgro + dblnostressProotgro);
+				}
+			}
 		}
+		else {  //DHF C_supply <0 due to maintRespiration exceeding available CHO, no growth occurs
+			dblLeafgro = dblStemgro = dblRootgro = dblTubgro = 0.;
+			dblnostressLeafgro = dblnostressStemgro = dblnostressRootgro = dblnostressTubgro = 0.;
+		}
+	} 
 	else if ((develop->get_istage() == 4) || (develop->get_istage() == 5) || (develop->get_istage() == 6)) return;
 	else if (develop->get_istage() == 7){
 		NitrogenStatus.rootNitrogendemand = NitrogenStatus.optimumrootNitrogenRatio*(this->get_rootMass()+dblRootgro)-NitrogenStatus.rootNitrogenAmount;
 		if (NitrogenStatus.rootNitrogendemand < 0) NitrogenStatus.rootNitrogendemand = 0.;
 		NitrogenStatus.totalNitrogendemand = NitrogenStatus.rootNitrogendemand;
 		return;
-		}
 	}
 
 	/* Verify N balance and adjust C partitioning to match if necessary*/
@@ -3314,7 +3347,8 @@ void CPlant::C_allocation1(int iCur, const TWeather & w, const TInitInfo info, d
 		//    rootPart is what is sent to 2DSOIL and does not need to be adjusted for prior time-step!
 		double excess = (w.pcrs - rootPart_old)/Rgorgan;
 		if ((dblLeafgro + dblStemgro) < excess){ //for mass balance, need to pull additional amount from C_pool then
-			C_pool -= (excess - (dblLeafgro + dblStemgro));
+			//C_pool -= (excess - (dblLeafgro + dblStemgro)); //this now gets adjusted on line 3397
+			double test = excess - (dblLeafgro + dblStemgro);
 			dblLeafgro = 0.;
 			dblStemgro = 0.;
 			shootPart_real = 0.;
@@ -3340,7 +3374,7 @@ void CPlant::C_allocation1(int iCur, const TWeather & w, const TInitInfo info, d
 		rootPart_real = dblRootgro - __max(0.,rootPart_old - w.pcrs)/Rgorgan; //subtract out CHO that was already sent to root pool
 
 		rootPart = dblRootgro*Rgorgan;
-		dblRootgro = rootPart_real;
+		//dblRootgro = rootPart_real; //11/30 DHF - crop thinks last time-step root growth recevied all CHO, 2DSOIL says it did not, we just store in C_pool_root to be used only in root CHO allocation to 2DSOIL outside of crop.dll mass balancing
 	}
 
 	//Now, C from prior time-step was accounted for, do N balance
@@ -3363,7 +3397,10 @@ void CPlant::C_allocation1(int iCur, const TWeather & w, const TInitInfo info, d
 	C_demand = dblTubgro + dblStemgro + dblRootgro + dblLeafgro;
 	if (C_supply < 0.00001) { //correct if nonwaterstressed root growth and/or tuber growth used instead of stressed version
 		C_pool -= fabs(C_supply);
-		C_pool_used += fabs(C_supply);
+		//C_pool_used += fabs(C_supply); //DHF is this still used? 11/30, if suppy is negative make this zero, since no C used, correct?
+		if (C_supply < 0.) C_pool_used += fabs(C_supply);
+		else C_pool_used += 0.;
+
 		C_supply = 0.;//avoid problems with imprecision of floats ?
 	}
 	if ((dblStemgro+dblRootgro+dblLeafgro)>0) Tubfraction = dblTubgro / (dblStemgro+dblRootgro+dblLeafgro);

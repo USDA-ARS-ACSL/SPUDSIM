@@ -83,17 +83,17 @@ c inputs hourly data
       Include 'puweath.ins'
       Include 'pusurface.ins'
       
-      Parameter (PERIOD =1./24.)
+      !Parameter (PERIOD =1./24.)
       integer jday,m,DayOfYear,CurYear,Modnum, ThisYear,
      &         isol, HOUR, iperd
       double precision St,t, GAMMA_psy
       real Interval, HRAIN,HSR,HTEMP, HTEMPY,HWIND,Rel_Humid,
-     &     BEERS 
+     &     BEERS, PERIOD 
       character*10 date
       Common /weatherH/ il,im,HRAIN(24),HSR(24),HTEMP(24),HTEMPY(24), 
      &     HWIND(24), Rel_Humid(24),isol,Date1,ModNum,
      &     Interval, TWET(24),TDRY(24), AVP(24), GAMMA_psy(24),
-     &     SVPW(24), TMAX,BEERS(24)
+     &     SVPW(24),TMIN, TMAX,BEERS(24),PERIOD 
       
       Dimension CLIMAT(20),SDERP(9),SINALT(24),SINAZI(24),HRANG(24),
      &           SARANG(24),
@@ -113,8 +113,11 @@ CYAP
 CYAPEND
       t=Time
       St=0.1D0*Step
-      If (lInput.eq.0) goto 11
       
+      If (lInput.eq.0) goto 11
+       Qsum1=0.0
+       QsumAct=0.0
+       time_sum=0.0  
 cccz
 cccz initialized surface water income  
       do i=1,NumBPD
@@ -144,6 +147,7 @@ c
         tNext(ModNum)=time
         Interval=1.0D0/24.0D0
         IRAV=3.5D0 !default for autoirrigate
+        PERIOD=1./24.0
 
 c
       im=160
@@ -179,7 +183,7 @@ C
 c     if the BC for solute are 0 in the grid file, movers(2) at this point
 c     will also be 0 such that ISOL will be 0, removed movers(2)
       ISOL=NumSol*(MSW4)
-      AutoIrrigAmt=IRAV*BIR
+      AutoIrrigAmt=IRAV*BIR*24.0
 cdt  9/10/2014 added CO2 as a weather variable. Made this line consistent
 Cdt   with the same line from the daily weather file 
 CDT    TODO this needs to be tested fully
@@ -491,7 +495,8 @@ C
         IHPERD = IPERD/2
         Do 20, J = 1,IHPERD
           HRANG(J) = PI/12.0*(12 - J + 0.5)
- 20     HRANG(IPERD - J + 1) = HRANG(J)
+           HRANG(IPERD - J + 1) = HRANG(J)
+20      CONTINUE
         DDIf = DAYLNG - (2.0*IfIX(DAYLNG/2))
         IUP = 13 - IfIX(DAYLNG/2)
         IDN = 12 + (13 - IUP)
@@ -624,11 +629,9 @@ C
  80     Continue
  
 c....................Light interception submodel
-C
-C        If(NShoot.ne.0) then wsun to remove the restriction otherwise there has mess for par output
-	   If(NShoot.ne.0.and.LAI.gt.0.0) then !wsun add the restriction (when soil N is very low, there has NaN values)
-C
-C
+
+        If(NShoot.ne.0.and.LAI.gt.0.0) then
+C            
 C  CALCULATE SOLAR ALTITUDE AND SOLAR AZIMUTH FOR EACH TIME
 C
           Do 30 I = 1,IPERD
@@ -813,10 +816,14 @@ c........................End of daily calculations
 C
 C     Further we have hourly calculations
 
-C
+      qSum1=qSum1+q(1)*STEP/WIDTH(1)*10.
+      qsumAct=qSumAct+qAct(1)*STEP/WIDTH(1)*10.
+      time_Sum=time_Sum+STEP
 55    If(Abs(Time-tNext(ModNum)).lt.0.001*Step.or.lInput.eq.1) then
           
-     
+       Qsum1=0.0
+       QsumAct=0.0
+       time_Sum=0.0     
        ITIME=Idint(dMOD(t+St,1.D0)/PERIOD+1)
        Do i=1, NumBP
          do j=1, 4
@@ -919,6 +926,7 @@ C gives you the .149
 
 c   IF THE NODE IS EXPOSED THEN
 c
+         !ESO=0.0 !debugging
           If(PSh.gt.0.) then
 
 C
@@ -1177,7 +1185,8 @@ c................... End of the furrow irrigation
    
 c................... This is the end of hourly calculations
       Wind=HWIND(Itime) ! save hourly value of wind to pass to crop model
-      tNext(ModNum)=Time+period
+C Sahila's fix for summation of infiltration in the g05 file not matching rainfall
+      tNext(ModNum)=(dint(Time*24.0D0)+1.0D0)/24.0D0+1.0D-4
       
       do i=1,NumBPD
 cccz extract useful variables for surface physical processes

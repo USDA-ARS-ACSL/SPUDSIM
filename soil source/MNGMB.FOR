@@ -17,8 +17,8 @@
       Include 'nitvar.ins'
       Include 'pusurface.ins'
       Integer Max_fert_times,Fert_times,Num_nodes,node_Applied,
-     &  fertilizerApplied
-      Parameter (Max_fert_times=75, Max_fert_nodes=300)
+     &  fertilizerApplied,e
+      Parameter (Max_fert_times=175, Max_fert_nodes=300)
       Dimension Bi(3),Ci(3)
       Character*10 Date(Max_fert_times)
       Character InString*132
@@ -185,8 +185,7 @@ CDT  add manure C and N here
          Cm_old(node_Applied(jj,in))=Cm(node_Applied(jj,in))
        Enddo
 c             
-            
-             
+                      
 c  application at surface is mg/m2 need to find area of elements that the fertilizer was 
 c  applied to and then distribute over element. Some nodes may be part of two elements. 
 c  need to account for this. 

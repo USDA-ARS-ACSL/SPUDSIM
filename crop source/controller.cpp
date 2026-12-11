@@ -466,10 +466,11 @@ void CController::outputToCropFile()
 			<< setw(8) << setprecision(3) << plant->get_totalMass() << comma
 			<< setw(8) << setprecision(3) << plant->get_leafMass() << comma
 			<< setw(8) << setprecision(3) << plant->get_stemMass() << comma
-			<< setw(8) << setprecision(3) << plant->get_rootMass() << comma
+			<< setw(8) << setprecision(3) << plant->get_rootMass() << comma 
 			<< setw(8) << setprecision(3) << plant->get_tuberMass() << comma
 			<< setw(8) << setprecision(3) << plant->get_deadMass() << comma
-			<< setw(8) << setprecision(3) << plant->get_C_deadpool_season() << comma
+			//<< setw(8) << setprecision(3) << plant->get_C_deadpool_season() << comma //this is over the entire season, not hourly, so not useful for hourly output
+			<< setw(8) << setprecision(3) << plant->get_C_deadpool_hourly() << comma
 			<< setw(8) << setprecision(3) << plant->get_C_pool() << comma
 			
 			//<< setw(8) << setprecision(3) << plant->get_sunPFD()<< comma
@@ -502,8 +503,8 @@ void CController::outputToCropFile()
 			<< setw(8) << setprecision(3) << plant->get_psistress_gs_factor() << comma //bulk leaf water potential stress on Pn
 			<< setw(8) << setprecision(3) << plant->get_nodalUnit()->get_leaf()->get_psi_leafexpansion_stress() << comma // bulk leaf water potential stress on leaf expansion
 			<< setw(8) << setprecision(3) << plant->get_CumulativeNitrogenSoilUptake() << comma//total N uptake, cumulative, g N plant-1
-			<< setw(8) << setprecision(3) << plant->get_CumulativeNitrogenDemand() //total N demand, cumulative, g  plant-1
-
+			<< setw(8) << setprecision(3) << plant->get_CumulativeNitrogenDemand()  //total N demand, cumulative, g  plant-1
+			//<< setw(8) << setprecision(3) << RootWeightFrom2DSOIL //to delete
 
 
 			<< endl;
@@ -663,6 +664,30 @@ void CController::outputToCropFile()
 			<< setw(9) << setprecision(3) << this->getPlant()->get_CumulativeNitrogenDemand() << comma//total N demand, cumulative, g  plant-1
 			<< setw(9) << setprecision(3) << this->getPlant()->get_seedNitrogenUsed() << comma// cumulative N translocated from seedpiece, g g N plant-1
 			<< setw(8) << setprecision(1) << this->getPlant()->get_Nstressfactor() // 0 to 1 stress factor, less than 1 indicates some level of N stress
+
+			//comment these below out as needed testing purposes, remember to remove the comma from  get_Nstressfactor()
+			//<< setw(8) << setprecision(3) << (this->getPlant()->get_HourlyNitrogenGrowthDemand()) << comma //
+			//<< setw(8) << setprecision(3) << (this->getPlant()->get_CumulativeNitrogenDemand()) << comma //
+			//<< setw(8) << setprecision(3) << this->getPlant()->get_CurrentNuptakeError() << comma // computed in crop.cpp for 2DSOIL
+			//<< setw(8) << setprecision(3) << this->getPlant()->get_CumulativeNuptakeError() << comma // computed in crop.cpp for 2DSOIL-1
+			//<< setw(8) << setprecision(3) << this->getPlant()->get_optimumleafNitrogenRatio() << comma //leaf N demand at end of timestep
+			//<< setw(8) << setprecision(3) << this->getPlant()->get_optimumstemNitrogenRatio() << comma //leaf N demand at end of timestep
+			//<< setw(8) << setprecision(3) << this->getPlant()->get_optimumrootNitrogenRatio() << comma //leaf N demand at end of timestep
+			//<< setw(8) << setprecision(3) << this->getPlant()->get_optimumtuberNitrogenRatio()
+
+			//<< setw(8) << setprecision(3) << (this->getPlant()->get_optimumleafNitrogenRatio() - this->getPlant()->get_actualleafNitrogenRatio())* this->getPlant()->get_leafMass() << comma //leaf N demand at end of timestep
+			//<< setw(8) << setprecision(3) << (this->getPlant()->get_optimumstemNitrogenRatio() - this->getPlant()->get_actualstemNitrogenRatio()) * this->getPlant()->get_stemMass() << comma //leaf N demand at end of timestep
+			//<< setw(8) << setprecision(3) << (this->getPlant()->get_optimumrootNitrogenRatio() - this->getPlant()->get_actualrootNitrogenRatio()) * this->getPlant()->get_rootMass() << comma //leaf N demand at end of timestep
+			//<< setw(8) << setprecision(3) << (this->getPlant()->get_optimumtuberNitrogenRatio() - this->getPlant()->get_actualtuberNitrogenRatio()) * this->getPlant()->get_tuberMass() << comma //leaf N demand at end of timestep
+
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_actualleafNitrogenRatio() << comma// actual leaf N concentration, g N g-1 leaf
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_optimumleafNitrogenRatio() << comma//total N content in plant, g N plant-1
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_actualstemNitrogenRatio() << comma// actual leaf N concentration, g N g-1 leaf
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_optimumstemNitrogenRatio() << comma//total N content in plant, g N plant-1
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_actualrootNitrogenRatio() << comma// actual leaf N concentration, g N g-1 leaf
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_optimumrootNitrogenRatio() << comma//total N content in plant, g N plant-1
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_actualtuberNitrogenRatio() << comma// actual leaf N concentration, g N g-1 leaf
+			//<< setw(8) << setprecision(2) << this->getPlant()->get_optimumtuberNitrogenRatio() //total N content in plant, g N plant-1
 			<< endl;
 		ofstream ostr5(plantstressFile, ios::app);
 		ostr5 << setiosflags(ios::right) << setiosflags(ios::fixed)

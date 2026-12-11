@@ -1,18 +1,27 @@
       subroutine GasMover()
       Include 'public.ins'
       Include 'puweath.ins'
-      Double precision A,A_1,B,C,P,Sum,CGFLux
-      Real bTort
+      Double precision A(MBandD,NumNPD),B,C,P,Sum,CGFLux,
+     !  A_1(MBandD,NumNPD)
+      !Real, allocatable :: A_1(:,:), A(:,:)
+
+
+      Double Precision t, dt
+      Real bTort, QGas_Resid
       Integer gKod,newjjj
-      Dimension A(MBandD,NumNPD),B(NumNPD),F(NumNPD),DS(NumNPD),
-     !          A_1(MBandD,NumNPD)
-          
+      Dimension B(NumNPD),F(NumNPD),DS(NumNPD)
+      
+      
       Common /GasM/ ThOld(NumNPD),ThANew(NumNPD),ThAOld(NumNPD),
      !          ThTot(NMatD),bTort,
      !          Dair(NumGD),
      !          NLevel,epsi, S(3,3),Ci(3),Bi(3),List(3),
      !          Diff(NumNPD),Ac(NumNPD),Gc(NumNPD),Sc(NumNPD),
-     !          g_1(NumNPD,NumGD)   
+     !          g_1(NumNPD,NumGD),
+     !          QGas_Resid(NumNPD,NumGD)   
+
+      !allocate (A(MBandD,NumNPD))
+      !allocate (A_1(MBandD,NumNPD))
       
       CGFLux=0.0
       If (lInput.eq.0) goto 11
@@ -71,14 +80,13 @@ C
       End do 
            
 11    continue 
-      tOld = Time
       t=Time
       dt = Step
       Do 711 jjj=1,NumG	 	 
         call DiffCoeff(jjj,NumNP,NMat,NumGD,NMatD,Diff,Tmpr,
      !           ThAOld,ThOld,ThTot,ThATr,bTort,ThAMin,Dair,MatNumN)  !Returns Diff, the diffusion coefficient in soil air [cm2/day]
       xMul=1.0D0
-      alf=1.0D0-epsi
+      alf=1.0-epsi
       newjjj=MBand             
 c	 
         Do 13 i=1,NumNP
@@ -287,17 +295,18 @@ c  Implicit formulation
             P=1./A(MBand,k)
             kk=k+1
             kc=MBand
-            Do 211 i=kk,NumNP
+            Do 2110 i=kk,NumNP
               kc=kc-1
               If(kc.le.0) goto 212
               C=-P*A(kc,i)
               A(kc,i)=C
               ii=kc+1
               L=kc+MBand-1
-              Do 211 j=ii,L
+              Do 2111 j=ii,L
                 jj=j+MBand-kc
                 A(j,i)=A(j,i)+C*A(jj,k)
-211         Continue
+2111          Continue
+2110         Continue
 212       Continue
           Do 214 i=2,NumNP
             jj=MBand+1-i
@@ -341,13 +350,57 @@ c  Implicit formulation
 !  Gas FLux calculation from the matrix
 !  This should work for -4, 1, 3, 6 
       
+C --- Boundary fluxes (outward positive) ---
+      Do n = 1, NumNP
+         QGas(n,jjj) = 0.0
+      End Do
+
+      Do j = 1, NumBP
+         i = KXB(j)
+
+C        Robin/Cauchy BC: q = Pg*g - Qg
+         If ((CodeG(i).eq.-4) .or. (CodeG(i).eq.-6)) Then
+            If (CodeG(i).eq.-6) Then
+               Qg = VarBG(j,jjj,3)
+               Pg = VarBG(j,jjj,2)
+            Else
+               Qg = VarBG(j,jjj,3) * Width(j)
+               Pg = VarBG(j,jjj,2) * Width(j)
+            End If
+            QGas(i,jjj) = Pg*g(i,jjj) - Qg
+         End If
+
+C        Dirichlet BC: diffusive flux using nearest interior neighbor
+         If (CodeG(i).eq.1) Then
+            nb = 0
+            Do k = 1, IADN(i)
+               ii = IAD(k,i)
+               If (CodeG(ii).eq.0) Then
+                  nb = ii
+                  Exit
+               End If
+            End Do
+
+            If (nb.gt.0) Then
+               dx = x(i) - x(nb)
+               dy = y(i) - y(nb)
+               dn = sqrt(dx*dx + dy*dy)
+               If (dn.gt.1.0e-12) Then
+                  Deff = 0.5*(Diff(i) + Diff(nb))
+                  QGas(i,jjj) = Deff*(g(nb,jjj)-g(i,jjj))/dn * Width(j)
+               End If
+            End If
+         End If
+      End Do
+      
       Do  n=1,NumNP
+          QGas_Resid(n,jjj)=0.0
           If ((CodeG(n).eq.-4).or.(CodeG(n).eq.1)) then
               QG =F(n)+(DS(n)*(g(n,jjj)-g_1(n,jjj))/dt )
               do   j=1,IADN(n)
                   QG=QG+A_1(j,n)*g(IAD(j,n),jjj)       
               end do
-              QGas(n,jjj)=QG
+              QGas_Resid(n,jjj)=QG
           End if
       
       end do

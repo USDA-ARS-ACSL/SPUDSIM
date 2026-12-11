@@ -7,39 +7,45 @@ C it is called once a day, at 5:00 am
        Subroutine AutoIrrigate()
        include 'public.ins'
        include 'puweath.ins'
-       include 'pusurface.ins'
-       Parameter (PERIOD =1./24.)
-       
+       include 'PuSurface.ins'
+
        
        Real ThetaAvail50, ThetaFull50,AvailWaterRatio
        Real Thi, Thj, Thl, ThFl_i,ThFl_j, ThFl_l
        Real Bii(3),Cii(3), AE, Sum1, Sum2
-       Integer i, j, l
+       Double Precision PERIOD
+       Integer i, j, l 
+       Parameter (PERIOD =1./24.)
        Common /Auto/ ModNum
        
        
-     
+       
+       
        If(lInput.eq.1) then
 C
 C  Initialize 
 C
         NumMod=NumMod+1
         ModNum=NumMod
-        tNext(ModNum) = time + 1
-c         initialize to zero      
-        do i = 1,NumNPD
+        tNext(ModNum) = time + 1.0D0  !start the next day
+cccz initialize to zero
+        do i=1,NumNPD
             Qautoirrig(i)=0.0D0
-          enddo
+        enddo
+cccz
+   
        End If
 
        if (AutoIrrigateF.eq.0.and.lInput.lt.1)  tNext(ModNum)=1.0e10
        
-11     If(abs(time-tNext(ModNum)).lt.0.001*Step.and.
+       If(abs(time-tNext(ModNum)).lt.0.001*Step.and.
      & AutoIrrigateF.gt.0) then
-c reset to zero every time to prevent 'infinite irrigation'
-          do i = 1, NumPD
-              Qautoirrig(i) = 0.0D0
-          enddo
+cccz reset to zero every time to prevent "infinite irrigation"         
+        do i=1,NumNPD
+          Qautoirrig(i)=0.0D0
+        enddo
+cccz
+        
         ThetaAvail50=0.0
         ThetaFull50 =0.0
          Do n=1,NumEl 
@@ -92,7 +98,7 @@ C TODO need to check code this was partially merged between the gas exchange and
              do k=1, NumBp
                i=KXB(k)
                If(abs(CodeW(i)).eq.4) then
-                if (Q(i).lt.0) then 
+                if (Q(i).le.0) then 
                    CodeW(i)=4
 cccz since we treat auto-irrigation as rainfall, we directly change the varbw terms
 cccz so varbw_air will be rainfall+autoirrigation

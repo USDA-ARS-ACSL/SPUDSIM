@@ -15,9 +15,10 @@ c      Real PDWR_TOTAL   !for debugging
       double precision InitialRootWt
       Real RRRM,RRRY; ! root radial resistance for mature and young leaves (s-1 cm-1)     cccz bar day g-1
 	Real RVRL;    !root vascular resistance s-1 cm -1                                   cccz bar day g-1
-	!Real RTWL;    !Root weight per unit length (g cm-1)                                 cccz g cm-1
-	Real ALPM
+	Real RTWL;    !Root weight per unit length (g cm-1)                                 cccz g cm-1
+	Real ALPM,ALPY; !relative growth rates for mature and young roots                   cccz day-1
 	Real RtMinWtPerUnitArea; !minimum root weight per length (g cm-1)                   cccz g cm-2
+	Real Wl,Wa,Wr,Wb; !Weighting parameters for root growth in grid used in Root_grow_c 
 	integer ISink;        ! Determines mechanism of nitrogen uptake by root
       Real InitialRootCellArea
       integer t1,t2
@@ -71,7 +72,7 @@ C
           RtMinWtPerUnitArea=2.0e-004;
           
       Do n=1,NumNP
-!	  YRL(n)=0.0D0                          ! length of young root in soil cell cm (old version)
+	  YRL(n)=0.0D0                          ! length of young root in soil cell cm (old version)
         RGCF(n)=0.0D0                         ! root growth reduction factor
         iFavRoot(n)=0.0D0
 cccz start to move the nodeArea to GRID_BND file
@@ -106,14 +107,15 @@ cccz        nodeArea(n)=0.0D0
       close(40)
 
 c DT 12/7/2018 removed element file reading     Only need to initialize root weight now
-c DT 12/7/2018 removed element file reading     Only need to initialize root weight now
 c wsun for GLYCIM rootweight is read from nodal file, last column, in the GRID_BOUND subroutine 11-25-20
+
 c      Do n=1,NumNP
 c        RTWT(n)=0         ! dry weight of root for each soil node (area)
 c      Enddo
       Close(41)
 
 cccz Assume that RTWT is node based root mass (g)
+cDT this code is only used by models that initialize root growth
       TotalRootWeight=0.0D0      
       TotalArea=0.0D0
       do n=1,NumNP
@@ -275,7 +277,7 @@ C   PARTIAL PRESSURE OF SOIL OXYGEN
 C
         RGCF3= oxyStress(g(n,2)*ugGasCm3air_to_ppm(2)/10000.)
         
-        t1=(RGCF3.lt.1.0)
+      !  t1=(RGCF3.lt.1.0) for testing
         
 cccz the distance effects
         xDist = abs(x(n)-xBSTEM)
@@ -326,7 +328,7 @@ c        PDWR(n)=RMassY(n)*ALPM*RGCF(n)*nodeArea(n)
 C
 C DT GLYCIM sorts on PDWR which is potential for root growth. RGCF is already
 C    taken into account.
-      Call SORTR(NumNP,iFavRoot,RGCF,RVR)
+      Call SORT(NumNP,iFavRoot,RGCF,RVR)
 C
 C
 C   Taken from TRADE  of GLYCIM
@@ -364,11 +366,11 @@ C
 C    CALCULATE DAWN LEAF WATER POTENTIALS ***
 C
       IF (ITIME.EQ.IDAWN) THEN
-        PSILD = -2.0    !wsun psild initial values come from GLYCIM
+c        PSILD = -2.0
 c since in the MAIZESIM model, the reference leaf water potential in the CGas_exchange::setleafpEffect
 c function is set to be -1.9, so the initial value of leaf water potential should be assigned a higher
 c value Yang 8/22/06
-c        PSILD = - 0.5 
+        PSILD = - 0.5
         IF (PSISM.LT.PSILD) PSILD = PSISM
         PILOSM = PILOSM - OSMREG
         IF (PILOSM.LT.-12.0) PILOSM = -12.0
@@ -681,7 +683,7 @@ C
       Return
       End
 *********************************************************************
-      SUBROUTINE SORTR(NCR,LOCATE,VALUE,RVR)
+      SUBROUTINE SORT(NCR,LOCATE,VALUE,RVR)
 C     --------------------------( SORT )--------------------------------
 C     THIS SUBROUTINE SORTS THE CORRESPONDING ARRAYS "LOCATE" AND "VALUE"
 C     SO THAT THE ELEMENTS OF "LOCATE" GIVE NUMBERS OF ELEMENTS OF "VALUE" 

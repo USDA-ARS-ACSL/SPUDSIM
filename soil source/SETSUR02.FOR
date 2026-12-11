@@ -299,7 +299,7 @@ c
         TMAX = (CLIMAT(2) - ATEMP)/BTEMP
         TMIN = (CLIMAT(3) - ATEMP)/BTEMP
 c   dt have to fix this later as model cannot handle freezing temperatures
-        TMIN=max(TMIN,3.0)       
+        TMIN=max(TMIN,2.0)       
         TMAX=max(TMAX,TMIN)
         RAIN = CLIMAT(4)*ERAIN
 
@@ -480,9 +480,9 @@ C
 c       Minimum tomorrow temperature
         MDAY=Julday(date)
         If (MDAY.LT.JDLAST) then
-          TMINT = (CLIMAT(3) - ATEMP)/BTEMP
+          TMINT = MAX((CLIMAT(3) - ATEMP)/BTEMP,2.0)
         Else
-          TMINT = TMIN
+          TMINT = max(TMIN, 2.0)
         ENDIf
 C
 C  YESTERDAY DUSK TEMPERATURE

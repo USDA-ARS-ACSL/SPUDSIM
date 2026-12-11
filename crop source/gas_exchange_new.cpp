@@ -392,36 +392,53 @@ void CGas_exchange_new::EnergyBalance(double Jw)
     const double lambda = 44000.; //J mol-1 at 25C
     const double psc = 6.66e-4;
     const double Cp = 29.3; // thermodynamic psychrometer constant and specific hear of air
-	double gha = 0., gv = 0., gr = 0., ghr = 0., psc1 = 0., Ea = 0., thermal_air = 0., Ti = 0., Ta = 0.;
+	double gha = 0., gv = 0., gr = 0., ghr = 0., psc1 = 0., Ea = 0., thermal_air = 0., Ta = 0.;
 	double lastTi = 0., newTi = 0.;
 	int iter = 0;
 
     Ta = Tair;
-    Ti = Tleaf;
     //gha = gb*(0.135/0.147);  // heat conductance, gha = 1.4*.135*sqrt(u/d), u is the wind speed in m/s} Note: this was only true if stomatal ratio = 1
-	gha = 1.4 * 0.135 * sqrt(__max(0.1,wind)/(width/100*0.72));
-    gv = gs*gb/(gs+gb); 
+	gha = 1.4 * 0.135 * sqrt(__max(0.1,wind)/(width/100*0.72)); //heat conductance, including boundary layer conductance calculation
+    gv = gs*gb/(gs+gb); // vapor conductance
     gr = (4.*epsilon*sbc*pow(273.+Ta,3.)/Cp)*2.; // radiative conductance, 2 account for both sides
-    ghr = gha + gr;
-    thermal_air = epsilon*sbc*pow(Ta+273.,4.)*2.; // emitted thermal radiation
+    ghr = gha + gr; //radiative and heat conductance
+    thermal_air = epsilon*sbc*pow(Ta+273.,4.)*2.; // emitted thermal radiatio, 2 accounts for both sides
     psc1 = psc*ghr/gv; // apparent psychrometer constant
-    VPD = Es(Ta)*(1.-RH); // vapor pressure deficit
+    VPD = Es(Ta)*(1.-RH); // vapor pressure deficit, ES is saturation vapor pressure at air temperature
     Ea = Es(Ta)*RH; // ambient vapor pressure
 
 	//iterative version
-	newTi =-10;
+	newTi =-10; //original keep
+	//newTi = Ta; //testing
 	iter = 0;
-	lastTi = Tleaf;
+	lastTi = -10;
 	double Res = 0., dRes = 0.;
 	double thermal_leaf = 0.;
-	while ((abs(lastTi-newTi)>0.001) &&(iter < maxiter))
+
+	//below old loop not used since 11/2026 due to error of including Tleaf in its own iteration loop
+	//while ((abs(Tleaf - newTi) > 0.001) && (iter < maxiter))
+	//{
+	//	lastTi = newTi;
+	//	Tleaf = Ta + (R_abs - thermal_air - lambda*gv*VPD/Press)/(Cp*ghr + lambda * Slope(Tair)*gv); //energy balance estimate
+	//	thermal_leaf = epsilon*sbc*pow(Tleaf+273.,4.)*2.; //longwave emission
+	//	Res = R_abs - thermal_leaf - Cp*gha*(Tleaf-Ta)-lambda * gv*0.5*(Es(Tleaf)-Ea)/Press; //residual energy = Rabsorbed - (longwave - sensible - latent) losses
+	//	dRes = -4.*epsilon*sbc*pow(273.+Tleaf,3.)*2. - Cp*gha*Tleaf - lambda*gv*Slope(Tleaf); //newton raphson correction to drive residual to zero, note derivative for heat term was incorrect, !
+	//	newTi = Tleaf + Res/dRes;
+	//	iter++;
+	//}
+
+	//fixed loop, 11/2026
+	while ((abs(Tleaf - newTi) > 0.001) && (iter < maxiter))
 	{
 		lastTi = newTi;
-		Tleaf = Ta + (R_abs - thermal_air - lambda*gv*VPD/Press)/(Cp*ghr + lambda * Slope(Tair)*gv);
-		thermal_leaf = epsilon*sbc*pow(Tleaf+273.,4.)*2.;
-		Res = R_abs - thermal_leaf - Cp*gha*(Tleaf-Ta)-lambda * gv*0.5*(Es(Tleaf)-Ea)/Press;
-		dRes = -4.*epsilon*sbc*pow(273.+Tleaf,3.)*2. - Cp*gha*Tleaf - lambda*gv*Slope(Tleaf);
-		newTi = Tleaf + Res/dRes;
+		thermal_leaf = epsilon * sbc * pow(lastTi + 273., 4.) * 2.; //longwave emission 
+		Res = R_abs - thermal_leaf - Cp * gha * (lastTi - Ta) - lambda * gv * (Es(lastTi) - Ea) / Press; //residual energy = Rabsorbed - (longwave - sensible - latent) losses
+		dRes = -4. * epsilon * sbc * pow(273. + lastTi, 3.) * 2. - Cp * gha -  lambda * gv * Slope(lastTi); //newton raphson correction to drive residual to zero
+		//if (abs(dRes) < 0.00001) { // prevent values from blowing up when magnitude of derivative gets very close to zero
+		//	newTi = lastTi;
+		//} else {
+		newTi = lastTi - Res / dRes;
+		//}
 		iter++;
 	}
 	Tleaf = newTi;

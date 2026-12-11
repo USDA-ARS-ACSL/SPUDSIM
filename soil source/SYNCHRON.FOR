@@ -10,8 +10,7 @@
       integer*4 ProgressFlag,RunToEnd
       Common /Sychron/ProgressFlag, Prev_progress, 
      !  Clock_start,RunToEnd
-*
-      
+*   
       If (lInput.eq.1) then
         If (NumMod.eq.-1) then
           Open(42,file=TimeFile,status='old',err=10)
@@ -50,7 +49,7 @@ C than the sowing day then this will be an error condition.
         Endif
       Else
         t=Time
-        tRigid=1.E+30
+        tRigid=1.0D+30
         Do j=1,NumMod
           if(tNext(j).lt.tRigid) tRigid = tNext(j)
         Enddo
@@ -99,8 +98,8 @@ cdt can be overridden for a full year sim of RunToEnd>0
           endif
       endif
       
-100   FORMAT(1x,G12.5)
-105   FORMAT(A10,I4)
+100    FORMAT(1x,G12.5)
+105    FORMAT(A10,I4)
       Return
 110   Stop 'Sowing date cannot be earlier than the start of the 
      & soil model'
