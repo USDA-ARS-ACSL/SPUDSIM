@@ -26,7 +26,6 @@ The repository includes two subprojects:
 
 * David Fleisher — USDA‑ARS
 * Dennis Timlin — USDA‑ARS
-* V. R. Reddy — USDA‑ARS
 
 ### Additional Contributors
 
@@ -43,9 +42,7 @@ The SPUDSIM community encourages **responsible disclosure of vulnerabilities** t
 
 ## Branch Structure
 
-* **dev** — holds recent code updates
-* **master** — stable version  
-  Changes are tested in **dev** and merged into **master** after verification.
+* **main** — stable version  
 
 **To collaborate:**
 
@@ -103,7 +100,7 @@ This interface supports the most recent SPUDSIM version.
 --------------------------------------------
 
 To the extent possible under law, the authors have waived all copyright
-and related or neighboring rights to MAIZSIM. This work is published
+and related or neighboring rights to SPUDSIM. This work is published
 from the United States.
 
 You may copy, modify, distribute, and perform the work, even for
@@ -124,7 +121,7 @@ For full details, see: https://creativecommons.org/publicdomain/zero/1.0/*
 ## Vulnerability Disclosure Policy
 **The community is explicitly encouraged to engage in the responsible disclosure of vulnerabilities to promote collaboration and improve code security.**
 If you discover a security vulnerability, please report it responsibly:
-1.	**Email:** Dennis.Timlin@usda.gov with subject "Security Vulnerability - Probit Tool"
+1.	**Email:** david.fleisher@usda.gov with subject "Security Vulnerability - Probit Tool"
 1.	**Provide details:** Description, steps to reproduce, potential impact
 1.	**Confidential handling:** We will respond within 48 hours
 1.	**Recognition:** Contributors acknowledged (with permission) after resolution
