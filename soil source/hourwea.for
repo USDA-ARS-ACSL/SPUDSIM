@@ -306,7 +306,13 @@ c..................... Routine calculations
 
 
 c..................... Input daily data
-   11 If((linput.eq.1).OR.idint(t+St).eq.(JDAY+1)) then
+C Keep the calendar current and update weather rows with ITIME.
+   11 JDAY=idint(t+St)
+      qSum1=qSum1+q(1)*STEP/WIDTH(1)*10.
+      qsumAct=qSumAct+qAct(1)*STEP/WIDTH(1)*10.
+      time_Sum=time_Sum+STEP
+      If(Abs(Time-tNext(ModNum)).lt.0.001*Step.or.lInput.eq.1) then
+      If(linput.eq.1.or.ITIME.eq.24) then
       
       tAtm=t          !insure we call the weather code the next step
       
@@ -816,10 +822,7 @@ c........................End of daily calculations
 C
 C     Further we have hourly calculations
 
-      qSum1=qSum1+q(1)*STEP/WIDTH(1)*10.
-      qsumAct=qSumAct+qAct(1)*STEP/WIDTH(1)*10.
-      time_Sum=time_Sum+STEP
-55    If(Abs(Time-tNext(ModNum)).lt.0.001*Step.or.lInput.eq.1) then
+
           
        Qsum1=0.0
        QsumAct=0.0
